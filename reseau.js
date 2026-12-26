@@ -2,7 +2,7 @@
    Deux relais en parallèle : si l'un tombe, l'autre suffit. À remplacer plus tard par un serveur à nous. */
 (() => {
   const RELAIS = window.BILLES_RELAIS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
-  const BASE = 'billes-du-quartier/v1/', BATTEMENT = 3000, ABSENT = 15000, MAX = 8000;
+  const BASE = 'billes-du-quartier/v2/', BATTEMENT = 3000, ABSENT = 15000, MAX = 8000;
   const moi = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const salles = new Map();
   let seq = Date.now(), clients = [];
@@ -13,7 +13,10 @@
     let ferme = false, prevu = false, sale = false;
     const prevenir = () => { if (prevu || ferme) return; prevu = true; setTimeout(() => { prevu = false; if (!ferme) for (const f of ecoutes) f({ peers: [...pairs.values()] }); }, 0); };
     const dire = (t = 'etat') => { if (!ferme) envoyer(nom, { t, v: pairs.get(moi).presence }); };
-    const pouls = setInterval(() => { dire(); const n = Date.now(); let ch = false; for (const [p, v] of vus) if (n - v.quand > ABSENT) { vus.delete(p); pairs.delete(p); ch = true; } if (ch) prevenir(); }, BATTEMENT);
+    let avant = Date.now();
+    const pouls = setInterval(() => { dire(); const n = Date.now(); let ch = false;
+      /* téléphone endormi : on laisse aux autres le temps de se signaler avant de les croire partis */
+      if (n - avant > BATTEMENT * 2 || !clients.some(c => c.connected)) for (const v of vus.values()) v.quand = n; avant = n; for (const [p, v] of vus) if (n - v.quand > ABSENT) { vus.delete(p); pairs.delete(p); ch = true; } if (ch) prevenir(); }, BATTEMENT);
     const S = {
       nom,
       recu(m) {
@@ -41,10 +44,9 @@
   let pret = null;
   const connecter = () => pret ||= new Promise(ok => {
     if (!window.mqtt) return ok(null);
-    const fin = setTimeout(() => ok(null), 15000);
     clients = RELAIS.map((u, i) => {
       const c = window.mqtt.connect(u, { clientId: 'billes_' + moi + i, clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000 });
-      c.on('connect', () => { for (const s of salles.values()) s.abonner(c); if (accueil) { clearTimeout(fin); ok(accueil); } });
+      c.on('connect', () => { for (const s of salles.values()) s.abonner(c); ok(accueil); });
       c.on('message', (t, o) => { if (o.length > MAX || !t.startsWith(BASE)) return; const s = salles.get(t.slice(BASE.length).split('/')[0]); if (s) try { s.recu(JSON.parse(o.toString())); } catch {} });
       c.on('error', () => {});
       return c;
