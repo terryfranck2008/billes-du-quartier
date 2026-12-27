@@ -58,16 +58,24 @@ header{display:block}#pl{display:flex;flex-wrap:wrap;gap:6px;max-width:640px;mar
 .chip small{display:block;font-size:14px;opacity:.75}.chip small.oui{color:#1d6b35;opacity:1}
 .info{background:#3b160c;color:#fff;border-radius:12px;padding:10px 12px}
 .say{display:flex;align-items:center;justify-content:space-between;gap:8px}#clk{font:400 26px/1 'Lilita One',system-ui;font-variant-numeric:tabular-nums}.say #clk{flex:none;color:var(--ink)}.say #clk.hot{color:#c4200f}
-.say{position:relative;overflow:hidden}#stc{position:absolute;left:0;right:0;bottom:0;height:7px;background:#3b160c33}#stc i{display:block;height:100%;background:#35994d}#stc.hot i{background:#d8321f}
+.say{position:relative;overflow:hidden}
+#stc{position:fixed;left:max(14px,env(safe-area-inset-left,0px));top:28%;width:96px;text-align:center;pointer-events:none;color:#fff}#stc svg{display:block;width:96px;transform:rotate(-90deg)}#stc circle{fill:#3b160cd9;stroke:#ffffff40;stroke-width:9}#stc .p{fill:none;stroke:#58c46a;stroke-dasharray:100;stroke-linecap:round}#stc b{position:absolute;left:0;top:0;width:96px;font:400 48px/96px 'Lilita One',system-ui;font-variant-numeric:tabular-nums}#stc span{display:inline-block;margin-top:4px;background:#3b160cd9;border-radius:9px;padding:2px 9px;font-weight:800;font-size:15px}
+#stc.mid .p{stroke:#f2c230}#stc.hot .p{stroke:#ff5a3c}#stc.hot b{color:#ffb3a1}#stc.hot.me{animation:hot .5s ease-in-out infinite alternate}@keyframes hot{to{transform:scale(1.12)}}@media(prefers-reduced-motion:reduce){#stc.hot.me{animation:none}}@media(max-height:480px){#stc{top:34%}}
+.home{width:100%;max-width:460px;display:grid;gap:16px}.home h2{font:400 44px/1 'Lilita One',system-ui;color:#fff;text-align:center;margin:0;text-shadow:0 3px 0 #4a1a0c;text-wrap:balance}.home p{margin:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tile{display:flex;flex-direction:column;align-items:stretch;padding:0 0 12px;border-radius:20px;overflow:hidden;text-align:left;background:var(--sand);transition:transform .12s}.tile:active{transform:scale(.97)}.tile svg{display:block;width:100%;aspect-ratio:200/140}.tile b{font:400 21px/1.1 'Lilita One',system-ui;padding:10px 12px 2px}.tile small{font-size:14px;font-weight:700;line-height:1.25;padding:0 12px;opacity:.8}
+.hero{margin:-20px -20px 0;border-radius:22px 22px 0 0;overflow:hidden}.hero svg{display:block;width:100%;height:206px}
+@media(min-width:760px){.home{max-width:920px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <div id="stage" tabindex="0" role="application" aria-label="Terrain. Flèches pour viser, maintenir espace pour préparer le tir, relâcher pour lancer."></div>
 <div id="eye"></div>
 <div id="gz" aria-hidden="true"><b></b><i></i><u>Dernier tir</u></div>
-<header><div id="pl"></div><div class="row"><div class="say"><h1 id="h"></h1><b id="clk" hidden></b><div id="stc" hidden><i></i></div></div><button id="snd" aria-pressed="true">Son</button><button id="quit">Quitter</button></div><p id="tip"></p></header>
+<header><div id="pl"></div><div class="row"><div class="say"><h1 id="h"></h1><b id="clk" hidden></b></div><button id="snd" aria-pressed="true">Son</button><button id="quit">Quitter</button></div><p id="tip"></p></header>
+<div id="stc" hidden aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43"/><circle class="p" cx="50" cy="50" r="43" pathLength="100"/></svg><b></b><span></span></div>
 <div id="res" role="status"></div>
 <footer><button id="pass" hidden></button><div class="g" id="g"></div></footer>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="gs" cx=".36" cy=".3" r=".78"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1c0803" stop-opacity=".55"/></radialGradient></defs></svg>
 <svg id="coach" aria-hidden="true" hidden><defs><marker id="ac" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker></defs><g id="co"></g></svg>
 <div id="menu" hidden></div>
 <div id="load">On trace le cercle…</div>
@@ -128,7 +136,7 @@ const layout=n=>{const a=[],ringOf=(k,r,o)=>{for(let i=0;i<k;i++)a.push([Math.co
 const r3=x=>Math.round(x*1000)/1000,copy=g=>JSON.parse(JSON.stringify(g));
 /* ---------- règles : g est l'état complet, simple et partageable ---------- */
 const maxStake=n=>n===1?15:Math.min(5,Math.floor(15/n));
-const TOTAL=180,NEUTRE=10,TIR=10;/* chrono : 3 min pour tous, 10 s pour tirer */
+const TOTAL=120,NEUTRE=10,TIR=10;/* chrono : 2 min pour tous, 10 s pour tirer */
 let SERIE=99;
 const E={
  cur:g=>g.ord[g.t],
@@ -154,7 +162,7 @@ const E={
   for(const q of F){q[0]=r3(q[0]);q[1]=r3(q[1])}},
  fin(g){/* chrono : le meilleur ramasseur prend toutes les mises, partagées en cas d'égalité */const n=g.pl.length,b=Math.max(...g.won),w=g.won.filter(x=>x===b).length;g.ph='end';g.shot=null;
   g.gn=g.won.map(x=>n<2?0:r3((x===b?g.stake*n/w:0)-g.stake));g.pl.forEach((q,i)=>q.net=r3((q.net||0)+g.gn[i]))},
- timeUp(g){if(g.ph!=='ring')return;g.ev=null;if(g.rem<=0)E.fin(g);else E.pass(g)},
+ timeUp(g){if(g.ph!=='ring')return;g.ev=null;if(g.rem<=0)E.fin(g);else if(g.pl.length<2){g.pos[0]=[0,BACK,1];g.sh++}else E.pass(g)},
  endLine(g){/* les plus proches d'abord, puis ceux qui ont dépassé, le dernier à dépasser en dernier */
   const ok=g.lag.filter(l=>l[2]>=LZ).sort((a,b)=>a[2]-b[2]),no=g.lag.filter(l=>l[2]<LZ);g.ord=[...ok,...no].map(l=>l[0]);E.ring(g)},
  apply(g,q){/* q : {x,z,hit,o} fin du tir */const p=E.cur(g),ev={k:g.shot?.k,p,ph:g.ph};g.shot=null;g.ev=ev;g.sh++;
@@ -163,7 +171,7 @@ const E={
   const inside=Math.hypot(q.x,q.z)<CR+R+.12,fromLine=g.pos[p][2];ev.in=inside;ev.hit=!!q.hit;
   if(g.tm){ev.n=n;g.won[p]+=n;if(!inside)g.pos[p]=[r3(q.x),r3(q.z),0];else if(!n)g.pos[p]=[0,BACK,1];
    if(g.o.every(b=>b[2])){g.o=layout(NEUTRE);g.fl=(g.fl||0)+1;ev.fl=1}
-   E.tidy(g);if(g.rem<=0)E.fin(g);else if(n&&g.rep+1<(g.pl.length>2?3:SERIE)){ev.again=1;g.rep++}else{ev.max=n?1:0;if(g.pl.length>1)E.pass(g);else g.rep=0}return ev}
+   E.tidy(g);if(g.rem<=0)E.fin(g);else if(n&&g.rep+1<(g.pl.length>1?3:SERIE)){ev.again=1;g.rep++}else{ev.max=n?1:0;if(g.pl.length>1)E.pass(g);else g.rep=0}return ev}
   if(g.jack&&fromLine&&n&&inside){ev.jk=1;for(const b of g.o)if(!b[2]){b[2]=1;n++}}
   ev.n=n;g.won[p]+=n;
   if(!inside)g.pos[p]=[r3(q.x),r3(q.z),0];else if(!q.hit)g.pos[p]=[0,BACK,1];/* touché mais resté dedans : on garde sa place */E.tidy(g);
@@ -297,7 +305,7 @@ st.onpointerup=e=>{if(e.pointerId!==pid)return;pid=null;end()};st.onpointercance
 const keys={};st.onkeydown=e=>{if(e.key.startsWith('Arrow')||e.key===' '){e.preventDefault();keys[e.key]=1;if(e.key===' '&&!e.repeat)begin(W/2,H/2,true)}};
 st.onkeyup=e=>{delete keys[e.key];if(e.key===' ')end()};st.onblur=()=>{for(const k in keys)delete keys[k];if(hold?.key)cancel()};
 const watching=()=>!!net&&!!GS&&(shot?!shot.mine:live()&&!isMine());
-function drawHand(dt){if(!(rig.visible=!watching()))return;const[bx,by]=base();let x=bx,y=by+Math.sin(time*1.7)*3,rz=0,rx=0,k=0,f=0;
+function drawHand(dt){if(!(rig.visible=!watching()&&(!!shot||!!live())))return;const[bx,by]=base();let x=bx,y=by+Math.sin(time*1.7)*3,rz=0,rx=0,k=0,f=0;
  if(hold){const h=hold;
   if(mode===0){x+=h.x-h.x0;y=clamp(y+h.y-h.y0,H*.34,H*1.05);rx=clamp((y-by)/H*-2.2,-.7,.6)}
   if(mode===1){const q=lob(h.t,h.x-h.x0,h.y-h.y0);x=bx+q.a*60;y=by+q.k*8;rz=-q.a*.8;rx=(q.e-.05)*.7;f=q.k<.33?0:q.k<.75?2:3;const s=Math.max(0,h.t-CALM.lob);x+=Math.sin(h.t*30)*Math.min(4,s);y+=Math.cos(h.t*26)*Math.min(3,s)}
@@ -330,7 +338,7 @@ function valid(g){const num=x=>typeof x==='number'&&isFinite(x)&&Math.abs(x)<1e6
 function adopt(g){if(!newer(g,pending||GS))return;if(shot)pending=g;else setState(g)}
 function setState(g){const was=turnKey;GS=g;publish();keep();announce();applyScene(g);
  if(g.shot&&g.shot.k!==played){played=g.shot.k;cancel();mode=g.shot.m;SK.forEach((n,i)=>mine[n]=g.shot.s[i]);mine.hit=false;mine.out=false;shot={t:0,k:played,mine:!net||g.pl[E.cur(g)].id===me};rest=0;open=.001;[hx,hy]=base()}
- else{setClock(g);mode=myMode;turnKey=g.rd+g.ph+g.t+':'+g.sh;if(turnKey!==was){stc=TIR;turnT=0;cancel();if(net&&isMine())buzz([30,60,30])}}
+ else{setClock(g);mode=myMode;turnKey=g.rd+g.ph+g.t+':'+g.sh;if(turnKey!==was){stc=TIR;stS=-1;if(timed()&&isMine()&&g.pl.length>1)say('À toi !',1);turnT=0;cancel();if(net&&isMine())buzz([30,60,30])}}
  if(net)insist();if(g.ph==='lobby'||g.ph==='bet')show(g.ph);else if(g.ph==='end')show('end');else if(screen!=='play')show('play');else ui()}
 /* une action du joueur : si deux téléphones agissent au même instant, celle qui s'est perdue est refaite */
 const act=f=>{if(!GS)return;const g=copy(GS);f(g);commit(g);setState(GS)};
@@ -339,12 +347,12 @@ function insist(){if(it)return;const lost=()=>GS&&GS.pl.some(p=>p.id===me)&&(GS.
 let clk=0,clkS=-1,clkG='';const timed=()=>!!GS&&!!GS.tm&&GS.ph==='ring',mmss=t=>{t=Math.max(0,Math.ceil(t));return`${t/60|0}:${String(t%60).padStart(2,'0')}`};
 function setClock(g){if(!g.tm||g.ph!=='ring'){clkG='';return}const k=g.rd+'';if(clkG!==k||clk>g.rem)clk=g.rem;clkG=k;clkS=-1}
 let stc=TIR,stS=-1;function tick(dt){if(!timed()||clkG==='')return;const solo=GS.pl.length===1,run=coachK<0&&$('menu').hidden,m=isMine(),wait=!shot&&!GS.shot;
- if(run){clk-=dt;if(wait&&!solo)stc-=dt}
+ if(run){clk-=dt;if(wait)stc-=dt}
  const s=Math.max(0,Math.ceil(clk));if(s!==clkS){clkS=s;const e=$('clk');e.textContent=mmss(clk);e.className=s<=10?'hot':'';if(s<=5&&s>0&&run)beep()}
- const b=$('stc');b.hidden=solo||!wait;if(!b.hidden){b.firstChild.style.width=clamp(stc/TIR,0,1)*100+'%';b.className=stc<=4?'hot':'';const q=Math.ceil(stc);if(q!==stS){stS=q;if(m&&q<=3&&q>0)beep()}}
+ const b=$('stc');b.hidden=!wait||!run;if(!b.hidden){b.querySelector('.p').style.strokeDashoffset=100-clamp(stc/TIR,0,1)*100;const q=Math.max(0,Math.ceil(stc));if(q!==stS){stS=q;b.children[1].textContent=q;b.children[2].textContent=m?'Tire !':name(cc());b.className=(q<=3?'hot':q<=6?'mid':'')+(m?' me':'');if(m&&q<=3&&q>0)beep()}}
  if(!wait||!run)return;
  if(clk<=0&&(m&&(!hold||clk<-3)||clk<-8&&GS.pl.find(q=>here.has(q.id))?.id===me)){cancel();return act(g=>{g.rem=0;E.timeUp(g)})}
- if(m&&!solo&&stc<=0){cancel();say('Trop lent ! Le tour passe.');act(g=>{g.rem=Math.max(0,r3(clk));E.timeUp(g)})}}
+ if(m&&stc<=0){cancel();say(solo?'Trop lent ! Retour à la ligne arrière.':'Trop lent ! Le tour passe.');act(g=>{g.rem=Math.max(0,r3(clk));E.timeUp(g)})}}
 function beep(){if(!ac||!sound)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.1)}
 function ready(){if(shot&&shot.mine&&mode<2)last3[mode]=force;shot=null;open=0;mode=myMode;Object.assign(mine,{y:-9,out:true});const g=pending||GS;pending=null;if(g)setState(g)}
 function finish(){if(shot.mine){const g=copy(GS);if(timed())g.rem=Math.max(0,r3(clk));E.apply(g,{x:mine.x,z:mine.z,hit:mine.hit,m:others.map(b=>[b.p,b.x,b.z]),o:objs.map(b=>[b.x,b.z])});commit(g)}tell()}
@@ -354,8 +362,8 @@ function evText(g){return evBase(g)+(g.ph==='end'?'':mvTxt(g,g.ev))}
 function evBase(g){const e=g.ev,solo=g.pl.length===1,nx=live()&&g.pl[E.cur(g)]?.n;
  if(e.ph==='line'){const d=e.z-LZ,a=d<0?'Ligne dépassée : nouveau dernier !':d<.12?'Pile sur la ligne !':`À ${cm(d)} cm de la ligne.`;return e.first!==undefined?`${a} ${g.pl[e.first].n} commence.`:a}
  if(g.tm){if(g.ph==='end')return(e.n?`${e.n>1?e.n+' billes gagnées':'Bille gagnée'} ! `:'')+'Temps écoulé !';return(e.n?(e.n>1?`${e.n} billes gagnées !`:'Bille gagnée !'):e.hit?'Touchée, rien ne sort.':'Raté.')+(e.fl?' Le cercle se remplit.':'')+(e.in&&!e.n?' Retour à la ligne arrière.':'')+(e.again&&!solo?` ${g.pl[e.p].n} rejoue.`:e.max&&!solo?' Trois de suite, au suivant.':'')}
- if(g.ph==='end')return e.jk?`Gros lot ! ${g.pl[e.p].n} rafle tout.`:'Le cercle est vide !';
- const a=e.jk?'Gros lot !':e.n?(e.n>1?`${e.n} billes gagnées !`:'Bille gagnée !'):e.hit?'Touchée, rien ne sort.':'Raté.';
+ if(g.ph==='end')return e.jk?`${g.pl.length>1?g.pl[e.p].n+' rafle tout !':'Rafle ! Tout est à toi.'}`:'Le cercle est vide !';
+ const a=e.jk?'Rafle !':e.n?(e.n>1?`${e.n} billes gagnées !`:'Bille gagnée !'):e.hit?'Touchée, rien ne sort.':'Raté.';
  return a+(e.again?` ${g.pl[e.p].n} rejoue.`:e.in&&!e.hit?' Restée dedans : ligne arrière au prochain tour.':solo?(g.sh===1?' Tu tires maintenant d’ici.':''):e.max?' Tour terminé.':'')}
 function ui(){const g=GS;$('g').innerHTML=MODES.map((m,i)=>`<button id="g${i}" data-i="${i}" class="${soloGame()&&g.sh&&i!==myMode&&!saw('geste'+i)?'new':''}" aria-pressed="${i===myMode}">${m.n}<small>${soloGame()&&g.sh&&i!==myMode&&!saw('geste'+i)?'à essayer':m.d}</small></button>`).join('');
  const pl=$('pl');pl.textContent='';if(live()){g.pl.forEach((p,i)=>pl.append(chip(p,i,g.pl.length===1&&!g.tm?`${g.won[i]}/${g.o.length}${g.sh?` · ${g.sh} tir${g.sh>1?'s':''}`:''}`:g.ph==='line'?'':g.won[i],i===cc())));}$('clk').hidden=!timed();if(!timed())$('stc').hidden=true;clkS=-1;
@@ -372,8 +380,13 @@ const DEF='<defs><marker id="ar" viewBox="0 0 10 10" refX="7" refY="5" markerWid
 const RULES=[
  {t:'Qui commence ?',p:'Entre joueurs, chacun tire vers la ligne. Le plus près commence. Si tu la dépasses, tu passes en dernier.',svg:`<svg viewBox="0 0 320 200" role="img" aria-label="Une bille s’arrête près de la ligne, une autre la dépasse">${DEF}${tr(52)}${ar('M100 176V86')}${ar('M220 176V42')}${bi(100,66,BL)}${bi(220,24,JA)}${tt(76,90,'1er','end')}${tt(236,29,'dernier','start')}</svg>`},
  {t:'Vide le cercle',p:'Fais sortir les billes du cercle avec la tienne. Chaque bille sortie est à toi, et tu rejoues une fois.',svg:`<svg viewBox="0 0 320 200" role="img" aria-label="La bille du joueur en pousse une autre hors du cercle">${DEF}${ce}${bi(140,70,'#35994d')}${bi(186,104,'#8a48c8')}${bi(160,92,'#d8382f')}${ar('M66 182L142 110')}${bi(58,188,BL,10)}${ar('M172 80L232 28')}${bi(246,18,'#d8382f')}${tt(262,46,'gagnée')}</svg>`},
- {t:'D’où tires-tu ?',p:'Ta bille sort du cercle : tu tires de là où elle s’arrête. Elle reste dedans sans rien toucher : tu recules à la ligne arrière.',svg:`<svg viewBox="0 0 320 200" role="img" aria-label="Bille arrêtée dehors : on tire de là. Bille restée dedans : retour à la ligne arrière">${DEF}${ce}${tr(182)}${bi(258,74,BL)}${ar('M244 78L196 86')}${tt(262,104,'tu tires d’ici')}${bi(140,86,JA)}${ar('M128 96C80 120 62 140 60 168')}${tt(160,172,'ligne arrière')}</svg>`}];
-function startSolo(tm){tm=tm===true;net=null;clkG='';const g=fresh([{id:me,n:'Toi',net:0}],{stake:7,tm});E.start(g);played=null;myMode=0;setState(g)}
+ {t:'D’où tires-tu ?',p:'Ta bille sort du cercle : tu tires de là où elle s’arrête. Elle reste dedans sans rien toucher : tu recules à la ligne arrière.',svg:`<svg viewBox="0 0 320 200" role="img" aria-label="Bille arrêtée dehors : on tire de là. Bille restée dedans : retour à la ligne arrière">${DEF}${ce}${tr(182)}${bi(258,74,BL)}${ar('M244 78L196 86')}${tt(262,104,'tu tires d’ici')}${bi(140,86,JA)}${ar('M128 96C80 120 62 140 60 168')}${tt(160,172,'ligne arrière')}</svg>`},
+ {t:'Rafle tout',p:'Tire depuis une ligne. Si une bille sort et que la tienne reste dans le cercle, toutes les billes restantes sont à toi.',svg:`<svg viewBox="0 0 320 200" role="img" aria-label="Une bille sort, celle du joueur reste dans le cercle">${DEF}${ce}${tr(182)}${ar('M160 176V104')}${bi(160,92,BL,10)}${bi(134,70,JA)}${bi(186,72,'#35994d')}${bi(184,106,'#8a48c8')}${ar('M170 74L226 34')}${bi(242,24,'#d8382f')}${tt(258,29,'sort','start')}${tt(74,92,'tout à toi','end')}</svg>`},
+ {t:'Contre la montre',p:'2 minutes pour tout le monde. À ton tour, un compteur te laisse 10 secondes pour tirer. Tu rejoues tant qu’une bille sort, 3 fois au maximum. Rien ne sort et ta bille reste dedans : ligne arrière.',svg:`<svg viewBox="0 0 320 200" role="img" aria-label="Un compteur de 10 secondes et un chrono de 2 minutes">${DEF}<circle cx="96" cy="96" r="52" fill="#3b160c" stroke="#ffffff40" stroke-width="10"/><circle cx="96" cy="96" r="52" fill="none" stroke="#58c46a" stroke-width="10" stroke-dasharray="70 100" pathLength="100" transform="rotate(-90 96 96)" stroke-linecap="round"/><text x="96" y="114" text-anchor="middle" fill="#fff" font-family="Lilita One,system-ui" font-size="50">7</text>${tt(96,180,'pour tirer')}<rect x="186" y="68" width="104" height="56" rx="14" fill="#ffe9cf"/><text x="238" y="108" text-anchor="middle" fill="#3b160c" font-family="Lilita One,system-ui" font-size="36">1:24</text>${tt(238,180,'pour tout le monde')}</svg>`}];
+const RSET=[[0,1,2],[0,1,3,2],[0,1,4,2]];let ruleSet=RSET[0];
+/* première fois : tout ; variante nouvelle pour quelqu'un qui connaît le jeu : seulement ce qui change */
+function learn(v,then,all){const known=saw('regles');if(!all&&(saw('var'+v)||known&&!v))return then();ruleSet=all||!known?RSET[v]:[v+2];ruleI=0;ruleThen=()=>{see('regles');see('var'+v);then()};show('rules')}
+function startSolo(){net=null;clkG='';const g=fresh([{id:me,n:'Toi',net:0}],{...setup,stake:7});E.start(g);played=null;myMode=0;setState(g)}
 const COACH=[
  `<path class="tr" d="M0 0C10 -60 8 -120 0 -178" marker-end="url(#ac)"/><circle class="fi roll" r="19"/><text y="-200">Balance et lâche</text>`,
  `<path class="tr" d="M-40 0H-98" marker-end="url(#ac)"/><path class="tr" d="M40 0H98" marker-end="url(#ac)"/><path class="tr" d="M0 -40V-104" marker-end="url(#ac)"/><circle class="ch" r="28" pathLength="100"/><circle class="fi hold" r="19"/><text y="-124">En cloche</text><text x="-84" y="-18">Vise</text><text x="84" y="-18">Vise</text><text y="60">Appuie, puis lâche</text>`,
@@ -386,27 +399,41 @@ const field=(id,label,val,max,on)=>{const l=document.createElement('label');l.ap
 const LINK=location.origin+location.pathname;
 function qr(code){try{const q=window.qrcode(0,'M');q.addData(LINK+'#'+code);q.make();const n=q.getModuleCount(),k=8,c=document.createElement('canvas');c.width=c.height=(n+8)*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))x.fillRect((j+4)*k,(i+4)*k,k,k);c.className='qr';c.setAttribute('role','img');c.setAttribute('aria-label','QR code pour rejoindre la partie '+code.toUpperCase());return c}catch{return null}}
 let invite='';const readInvite=()=>{const c=location.hash.slice(1).toLowerCase();return /^[a-z]{4}$/.test(c)?c:''};
-function takeInvite(){const c=readInvite();if(!c||net||screen==='play'||ss.get('seen')===c)return false;invite=c;if(roomState==='ok'&&myName.trim())enter(c,false);else show('online');return true}
+function takeInvite(){const c=readInvite();if(!c||net||screen==='play'||ss.get('seen')===c)return false;invite=c;joinOnly=true;if(roomState==='ok'&&myName.trim())enter(c,false);else show('online');return true}
 addEventListener('hashchange',takeInvite);
-const chronoTxt='Ramasse le plus de billes avant la fin des 3 minutes, les mêmes pour tout le monde. À ton tour, tu as 10 secondes pour tirer, sinon il passe. Tu rejoues tant que tu fais sortir une bille (3 fois de suite au maximum à partir de 3 joueurs). Si la tienne reste dans le cercle sans rien faire sortir, retour à la ligne arrière. Le gagnant prend toutes les mises.';
-function options(o,n,on,k=n||2){const d=document.createElement('div');d.className='list';const md=tx('div','Jeu'),ms=tx('div','','seg');for(const[v,t]of[[false,'Vider le cercle'],[true,'Chrono 3 min']]){const b=btn(t,()=>on({tm:v}));b.id='tm-'+v;b.setAttribute('aria-pressed',!!o.tm===v);ms.append(b)}md.append(ms);d.append(md);if(n){const m=maxStake(n),a=tx('div','Mise de chaque joueur'),s=tx('div','','seg');for(let i=1;i<=m;i++){const b=btn(i,()=>on({stake:i}));b.setAttribute('aria-pressed',i===Math.min(m,o.stake));s.append(b)}a.append(s);d.append(a)}
- if(o.tm){d.append(tx('p',chronoTxt,'note'));return d}
- for(const[k,t]of[['free','À l’ancienne : on rejoue tant qu’on réussit (sinon, 2 tirs par tour)'],['jack','Gros lot : depuis une ligne, si une bille sort et que la tienne reste dedans, tu rafles tout']]){const l=tx('label','','ck'),c=document.createElement('input');c.type='checkbox';c.id='o-'+k;c.checked=!!o[k];c.onchange=()=>on({[k]:c.checked});l.append(c,tx('span',t));d.append(l)}return d}
+/* dessins des variantes : billes œil-de-chat sur fond uni */
+const mbl2=(x,y,q,c,k,a=0)=>`<ellipse cx="${x+q*.35}" cy="${y+q*.8}" rx="${q*1.05}" ry="${q*.36}" fill="#2a0d0555"/><circle cx="${x}" cy="${y}" r="${q}" fill="${c}"/><g transform="translate(${x} ${y}) rotate(${a}) scale(${q/10})"><path d="M-8 2C-5 -7 4 3 8 -3C5 7 -3 -2 -8 2Z" fill="${k}"/></g><circle cx="${x}" cy="${y}" r="${q}" fill="url(#gs)"/><ellipse cx="${x-q*.36}" cy="${y-q*.42}" rx="${q*.27}" ry="${q*.17}" transform="rotate(-38 ${x-q*.36} ${y-q*.42})" fill="#fff" opacity=".92"/>`;
+const BB=['#2f7fdc','#cfeaff'],JJ=['#eeb01c','#fff6c4'],RR=['#d23a2c','#ffd9cf'],VV=['#2f9a55','#e0ffd8'],PP=['#8547c4','#f3d2ff'],TT=['#179aa8','#e4fbff'];
+const pic=(bg,x)=>`<svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="140" fill="${bg}"/>${x}</svg>`;
+const VAR=[
+ {n:'Vide le cercle',s:'Garde ce que tu sors',p:'Chacun mise ses billes dans le cercle. Chaque bille que tu fais sortir est à toi.',o:{tm:false,jack:false},
+  g:pic('#b9572f',`<path d="M0 0H200V34Q100 14 0 40Z" fill="#c96a3d"/><ellipse cx="104" cy="66" rx="78" ry="37" fill="#a94b27" stroke="#5f2210" stroke-width="6"/><ellipse cx="104" cy="69" rx="78" ry="37" fill="none" stroke="#e79a6b" stroke-width="1.6"/>${mbl2(84,52,10,...PP,20)}${mbl2(124,50,10,...VV,80)}${mbl2(104,66,11.5,...RR,-20)}${mbl2(140,70,11.5,...JJ,40)}${mbl2(74,74,11.5,...TT,120)}<path d="M8 138L34 114M22 142L44 122" stroke="#f3c19c" stroke-width="4" stroke-linecap="round" opacity=".8"/>${mbl2(62,106,20,...BB,-30)}`)},
+ {n:'Rafle tout',s:'Un beau coup, tout pour toi',p:'Depuis une ligne, fais sortir une bille et garde la tienne dans le cercle : tu rafles toutes celles qui restent.',o:{tm:false,jack:true},
+  g:pic('#22696f',`<ellipse cx="100" cy="128" rx="110" ry="24" fill="#1a5358"/>${mbl2(80,38,12,...RR,10)}${mbl2(120,36,12,...JJ,60)}${mbl2(100,30,14,...BB,-20)}${mbl2(98,44,12,...VV,90)}<path d="M66 50C70 58 130 58 134 50C131 62 134 66 144 78C160 98 156 128 100 128C44 128 40 98 56 78C66 66 69 62 66 50Z" fill="#8f5a30"/><path d="M100 57C122 57 131 53 134 50C131 62 134 66 144 78C160 98 156 128 100 128C128 118 132 86 116 66Z" fill="#6d3f1f"/><path d="M64 64Q100 76 137 64" fill="none" stroke="#f0d199" stroke-width="5" stroke-linecap="round"/><path d="M70 68Q62 82 68 92M72 69Q74 82 82 88" fill="none" stroke="#f0d199" stroke-width="4" stroke-linecap="round"/>${mbl2(38,116,11,...PP,30)}${mbl2(166,112,13,...TT,-40)}${mbl2(148,124,9,...JJ,10)}`)},
+ {n:'Contre la montre',s:'Le plus de billes en 2 min',p:'2 minutes pour tout le monde, 10 secondes pour tirer. Celui qui ramasse le plus de billes prend les mises.',o:{tm:true,jack:false},
+  g:pic('#e2a23b',`<circle cx="100" cy="74" r="92" fill="#ecb554"/><rect x="91" y="8" width="18" height="16" rx="4" fill="#5a2412"/><rect x="84" y="4" width="32" height="10" rx="5" fill="#7d3419"/><rect x="138" y="26" width="14" height="13" rx="4" transform="rotate(42 145 32)" fill="#7d3419"/><circle cx="103" cy="80" r="52" fill="#8a5a1a55"/><circle cx="100" cy="76" r="52" fill="#a63a1c"/><circle cx="100" cy="76" r="41" fill="#fff4e0"/><path d="M100 76V35A41 41 0 0 1 135.500 96.500Z" fill="#f3b49a"/><path d="M100 39V45M137 76H131M100 113V107M63 76H69" stroke="#3b160c" stroke-width="4" stroke-linecap="round"/><path d="M100 76L122 89" stroke="#3b160c" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="76" r="6" fill="#3b160c"/>${mbl2(38,116,15,...BB,20)}${mbl2(166,112,17,...RR,-30)}${mbl2(64,126,9,...VV,60)}`)}];
+const JOIN=pic('#2b5b87',`<circle cx="100" cy="150" r="96" fill="#326a9c"/><g transform="rotate(-10 58 72)"><rect x="32" y="22" width="52" height="98" rx="10" fill="#14283a"/><rect x="37" y="30" width="42" height="82" rx="4" fill="#b9572f"/><ellipse cx="58" cy="62" rx="16" ry="8" fill="none" stroke="#5f2210" stroke-width="3"/></g><g transform="rotate(10 142 72)"><rect x="116" y="22" width="52" height="98" rx="10" fill="#14283a"/><rect x="121" y="30" width="42" height="82" rx="4" fill="#b9572f"/><ellipse cx="142" cy="62" rx="16" ry="8" fill="none" stroke="#5f2210" stroke-width="3"/></g><path d="M62 96Q100 60 138 96" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/>${mbl2(100,78,15,...JJ,20)}`);
+const varOf=g=>g.tm?2:g.jack?1:0;let vi=0,joinOnly=false;
+function options(o,n,on,pickVar){const d=document.createElement('div');d.className='list';if(pickVar){const md=tx('div','Jeu'),ms=tx('div','','seg');VAR.forEach((v,i)=>{const b=btn(v.n,()=>on(v.o));b.id='var'+i;b.setAttribute('aria-pressed',varOf(o)===i);ms.append(b)});md.append(ms);d.append(md)}
+ if(n){const m=maxStake(n),a=tx('div','Mise de chaque joueur'),q=tx('div','','seg');for(let i=1;i<=m;i++){const b=btn(i,()=>on({stake:i}));b.setAttribute('aria-pressed',i===Math.min(m,o.stake));q.append(b)}a.append(q);d.append(a)}
+ if(!o.tm){const l=tx('label','','ck'),c=document.createElement('input');c.type='checkbox';c.id='o-free';c.checked=!!o.free;c.onchange=()=>on({free:c.checked});l.append(c,tx('span','À l’ancienne : on rejoue tant qu’on réussit (sinon, 2 tirs par tour)'));d.append(l)}return d}
 const present=g=>g.pl.filter(p=>here.has(p.id)),hostId=g=>present(g)[0]?.id;
 function show(s){screen=s;$('res').style.opacity=0;const m=$('menu');const foc=document.activeElement?.id;m.textContent='';m.hidden=s==='play';ui();if(s==='play')return;const c=tx('div','','card');m.append(c);const G=GS;
- if(s!=='home')notice='';if(s==='home'){c.append(tx('h2','Billes du quartier'));if(notice)c.append(tx('p',notice,'info'));c.append(tx('p','Mise tes billes, approche-toi de la ligne, puis vide le cercle.'),btn('À deux sur ce téléphone',()=>show('local'),'go'),btn('En ligne, jusqu’à 5 joueurs',()=>show('online'),'go'),btn('S’entraîner seul',()=>{if(saw('regles'))return startSolo();ruleI=0;ruleThen=startSolo;show('rules')}),btn('Chrono 3 minutes, seul',()=>{const f=()=>startSolo(true);if(saw('regles'))return f();ruleI=0;ruleThen=f;show('rules')}),btn('Comment jouer',()=>{ruleI=0;ruleThen=()=>{for(const i of[0,1,2])unsee('geste'+i);startSolo()};show('rules')}))}
- if(s==='local'){const w=tx('div','','two');w.append(field('n0','Joueur bleu',setup.n[0],12,v=>setup.n[0]=v),field('n1','Joueur jaune',setup.n[1],12,v=>setup.n[1]=v));c.append(tx('h2','À deux ici'),w,options(setup,2,o=>{Object.assign(setup,o);show('local')}),btn('Jouer',()=>{net=null;const g=fresh(setup.n.map((n,i)=>({id:'l'+i,n:n.trim()||['Bleu','Jaune'][i],net:0})),setup);E.start(g);setState(g)},'go'),btn('Retour',()=>show('home')))}
- if(s==='online'){c.append(tx('h2','En ligne'));if(roomState==='wait')c.append(tx('p','Connexion en cours… Si ça dure, vérifie ta connexion internet : on réessaie tout seul.'));else if(roomState==='no')c.append(tx('p','Impossible de joindre le relais du jeu. Vérifie ta connexion internet, puis recharge la page.'));
-  else{c.append(field('nm','Ton prénom',myName,12,v=>{myName=v;ls.set('name',v)}));if(err)c.append(tx('p',err));if(invite){c.append(tx('p','Tu es invité à la partie '+invite.toUpperCase()+'.'),btn('Rejoindre la partie',()=>enter(invite,false),'go'))}c.append(btn('Créer une partie',()=>enter(rid(4),true),invite?'':'go'));
-   if(lobbyOpen.length){const l=tx('div','Parties ouvertes','list');for(const o of lobbyOpen)l.append(btn(`Rejoindre ${o.n} (${o.k}/5)`,()=>enter(o.c,false)));c.append(l)}
-   let code='';const w=tx('div','','two');w.style.alignItems='end';w.append(field('cd','Ou avec un code','',4,v=>code=v),btn('Rejoindre',()=>{code=code.trim().toLowerCase();if(/^[a-z]{4}$/.test(code))enter(code,false);else{err='Le code fait 4 lettres.';show('online')}}));c.append(w)}
-  c.append(btn('Retour',()=>{err='';show('home')}))}
+ if(s!=='home')notice='';if(s==='home'){c.className='home';const grid=tx('div','','tiles'),tile=(sv,n,t,f,id)=>{const b=btn('',f,'tile');b.id=id;b.innerHTML=sv;b.append(tx('b',n),tx('small',t));grid.append(b)};c.append(tx('h2','Billes du quartier'));if(notice)c.append(tx('p',notice,'info'));
+  VAR.forEach((v,i)=>tile(v.g,v.n,v.s,()=>{vi=i;Object.assign(setup,v.o);show('variant')},'v'+i));tile(JOIN,'Rejoindre','La partie d’un ami',()=>{joinOnly=true;err='';show('online')},'vj');c.append(grid)}
+ if(s==='variant'){const v=VAR[vi],w=tx('div','','hero');w.innerHTML=v.g;c.append(w,tx('h2',v.n),tx('p',v.p),btn('En ligne, 2 à 5 joueurs',()=>{joinOnly=false;err='';show('online')},'go'),btn('À deux sur ce téléphone',()=>show('local'),'go'),btn('Seul',()=>learn(vi,()=>startSolo(),false)),btn('Comment jouer',()=>learn(vi,()=>{for(const i of[0,1,2])unsee('geste'+i);startSolo()},true)),btn('Retour',()=>show('home')))}
+ if(s==='local'){const w=tx('div','','two');w.append(field('n0','Joueur bleu',setup.n[0],12,v=>setup.n[0]=v),field('n1','Joueur jaune',setup.n[1],12,v=>setup.n[1]=v));c.append(tx('h2',VAR[vi].n),tx('p','À deux sur ce téléphone'),w,options(setup,2,o=>{Object.assign(setup,o);show('local')}),btn('Jouer',()=>{net=null;const g=fresh(setup.n.map((n,i)=>({id:'l'+i,n:n.trim()||['Bleu','Jaune'][i],net:0})),setup);E.start(g);setState(g)},'go'),btn('Retour',()=>show('variant')))}
+ if(s==='online'){c.append(tx('h2',joinOnly?'Rejoindre une partie':VAR[vi].n));if(!joinOnly)c.append(tx('p','En ligne, 2 à 5 joueurs'));if(roomState==='wait')c.append(tx('p','Connexion en cours… Si ça dure, vérifie ta connexion internet : on réessaie tout seul.'));else if(roomState==='no')c.append(tx('p','Impossible de joindre le relais du jeu. Vérifie ta connexion internet, puis recharge la page.'));
+  else{c.append(field('nm','Ton prénom',myName,12,v=>{myName=v;ls.set('name',v)}));if(err)c.append(tx('p',err));if(invite){c.append(tx('p','Tu es invité à la partie '+invite.toUpperCase()+'.'),btn('Rejoindre la partie',()=>enter(invite,false),'go'))}if(!joinOnly)c.append(btn('Créer une partie',()=>enter(rid(4),true),invite?'':'go'));const opn=lobbyOpen.filter(o=>joinOnly||o.v===vi);if(joinOnly&&!invite)c.append(tx('p',opn.length?'Choisis une partie ouverte, ou entre son code.':'Scanne le QR code de ton ami, ou entre le code de sa partie.'));
+   if(opn.length){const l=tx('div','Parties ouvertes','list');for(const o of opn)l.append(btn(`${o.n} · ${VAR[o.v].n} (${o.k}/5)`,()=>enter(o.c,false)));c.append(l)}
+   let code='';const w=tx('div','','two');w.style.alignItems='end';w.append(field('cd',joinOnly?'Code':'Ou avec un code','',4,v=>code=v),btn('Rejoindre',()=>{code=code.trim().toLowerCase();if(/^[a-z]{4}$/.test(code))enter(code,false);else{err='Le code fait 4 lettres.';show('online')}}));c.append(w)}
+  c.append(btn('Retour',()=>{err='';invite='';show(joinOnly?'home':'variant')}))}
  if(s==='joining')c.append(tx('h2','On arrive…'),tx('p','Recherche de la partie.'),btn('Annuler',leave));
- if(s==='lobby'){const hid=hostId(G),h=hid===me,n=G.pl.length,hn=G.pl.find(p=>p.id===hid)?.n||'l’autre joueur';c.append(tx('h2',h?'Ta partie':`Partie de ${hn}`));
-  if(h){c.append(tx('div',net.code.toUpperCase(),'code'));const im=n<5&&qr(net.code);if(im)c.append(im);c.append(tx('p',im?'Tes amis scannent ce QR code avec l’appareil photo, ou entrent le code dans « En ligne ».':'Tes amis ouvrent cette page, choisissent « En ligne » et entrent ce code.','note'))}
+ if(s==='lobby'){const hid=hostId(G),h=hid===me,n=G.pl.length,hn=G.pl.find(p=>p.id===hid)?.n||'l’autre joueur';c.append(tx('h2',h?'Ta partie':`Partie de ${hn}`),tx('p',`${VAR[varOf(G)].n} : ${VAR[varOf(G)].p}`));
+  if(h){c.append(tx('div',net.code.toUpperCase(),'code'));const im=n<5&&qr(net.code);if(im)c.append(im);c.append(tx('p',im?'Tes amis scannent ce QR code avec l’appareil photo, ou entrent le code dans « Rejoindre ».':'Tes amis ouvrent cette page, choisissent « Rejoindre » et entrent ce code.','note'))}
   else c.append(tx('p',`Tu es bien entré. Quand tout le monde est là, ${hn} lance la discussion sur la mise.`));
   const l=tx('div','','list');G.pl.forEach((p,i)=>l.append(chip(p,i,here.has(p.id)?'':'…',false)));c.append(l);
-  if(h){c.append(options(G,0,o=>act(g=>Object.assign(g,o)),Math.max(2,n)));const k=present(G).length,b=btn(k<2?'En attente d’un joueur…':`On est ${k} : choisir la mise`,()=>act(g=>{const on=g.pl.filter(p=>here.has(p.id));if(on.length<2)return;g.pl=on;E.toBet(g)}),'go');b.disabled=k<2;c.append(b)}c.append(btn('Quitter',leave))}
+  if(h){c.append(options(G,0,o=>act(g=>Object.assign(g,o))));const k=present(G).length,b=btn(k<2?'En attente d’un joueur…':`On est ${k} : choisir la mise`,()=>act(g=>{const on=g.pl.filter(p=>here.has(p.id));if(on.length<2)return;g.pl=on;E.toBet(g)}),'go');b.disabled=k<2;c.append(b)}c.append(btn('Quitter',leave))}
  if(s==='bet'){const b=G.bet,mb=G.pl.some(p=>p.id===me),m=maxStake(G.pl.length),bl=n=>`${n} bille${n>1?'s':''}`,who=id=>G.pl.find(p=>p.id===id)?.n||'Un joueur',wait=b?G.pl.filter(p=>!b.ok.includes(p.id)):[];c.append(tx('h2','La mise'));
   c.append(tx('p',!b?'Combien de billes chacun met en jeu ? Propose un nombre : les autres peuvent accepter ou en proposer un autre.':b.by===me?`Tu proposes ${bl(b.n)} chacun.`:`${who(b.by)} propose ${bl(b.n)} chacun.`));
   const l=tx('div','','list');G.pl.forEach((p,i)=>l.append(chip(p,i,!here.has(p.id)?'absent':!b?'':b.by===p.id?'propose '+b.n:b.ok.includes(p.id)?'d’accord':'réfléchit',false)));l.classList.add('st2');c.append(l);
@@ -414,25 +441,25 @@ function show(s){screen=s;$('res').style.opacity=0;const m=$('menu');const foc=d
    if(!betPick||betPick>m)betPick=Math.min(2,m);if(b&&betPick===b.n)betPick=b.n>1?b.n-1:Math.min(2,m);const d=tx('div',b?(b.by===me?'Changer ma proposition':'Ou proposer autre chose'):'Ta proposition'),sg=tx('div','','seg');for(let i=1;i<=m;i++){const q=btn(i,()=>{betPick=i;show('bet')});q.setAttribute('aria-pressed',i===betPick);q.disabled=!!b&&b.n===i;sg.append(q)}d.append(sg);c.append(d,btn(`Proposer ${bl(betPick)}`,()=>{const n=betPick;act(g=>E.offer(g,me,n))},b&&!b.ok.includes(me)?'':'go'));
    if(b&&b.ok.includes(me)&&wait.length)c.append(tx('p',`On attend la réponse de ${wait.map(p=>p.n).join(', ')}.`));
    const ab=G.pl.filter(p=>!here.has(p.id));if(ab.length)c.append(btn(`Continuer sans ${ab.map(p=>p.n).join(', ')}`,()=>act(g=>ab.forEach(p=>E.quit(g,p.id)))))}
-  if(G.rd&&hostId(G)===me)c.append(options(G,0,o=>act(g=>{Object.assign(g,o);g.bet=null}),G.pl.length));
-  const rg=G.tm?'chrono 3 minutes, 10 secondes par tir, le gagnant prend toutes les mises':[G.free?'à l’ancienne':'2 tirs par tour',G.jack?'gros lot':''].filter(Boolean).join(', ');c.append(tx('p',`Règles : ${rg}. La partie commence quand tout le monde est d’accord.`,'note'),btn('Quitter',leave))}
- if(s==='end'){const solo=G.pl.length===1,rk=G.pl.map((p,i)=>i).sort((a,b)=>G.won[b]-G.won[a]),top=rk.filter(i=>G.won[i]===G.won[rk[0]]);c.append(tx('h2',G.quit?`${G.quit} a quitté la partie`:solo&&G.tm?`${G.won[0]} bille${G.won[0]>1?'s':''} en 3 minutes !`:solo?`Cercle vidé en ${G.sh} tir${G.sh>1?'s':''} !`:top.length>1?'Égalité !':`${name(rk[0])} gagne !`));
+  if(G.rd&&hostId(G)===me)c.append(options(G,0,o=>act(g=>{Object.assign(g,o);g.bet=null}),true));
+  const rg=G.tm?'2 minutes, 10 secondes par tir':G.free?'à l’ancienne':'2 tirs par tour';c.append(tx('p',`${VAR[varOf(G)].n} : ${rg}. La partie commence quand tout le monde est d’accord.`,'note'),btn('Quitter',leave))}
+ if(s==='end'){const solo=G.pl.length===1,rk=G.pl.map((p,i)=>i).sort((a,b)=>G.won[b]-G.won[a]),top=rk.filter(i=>G.won[i]===G.won[rk[0]]);c.append(tx('h2',G.quit?`${G.quit} a quitté la partie`:solo&&G.tm?`${G.won[0]} bille${G.won[0]>1?'s':''} en 2 minutes !`:solo?`Cercle vidé en ${G.sh} tir${G.sh>1?'s':''} !`:top.length>1?'Égalité !':`${name(rk[0])} gagne !`));
   if(!solo){const l=tx('div','','list');for(const i of rk){const p=G.pl[i],d=G.gn?Math.round(G.gn[i]*10)/10:G.won[i]-G.stake,st=!net||p.id===me?'':(G.out||[]).includes(p.id)?'a quitté':(G.re||[]).includes(p.id)?'veut rejouer':'pas encore répondu';const ch=chip(p,i,`${G.won[i]} bille${G.won[i]>1?'s':''} ${G.quit?'':` (${d>0?'+':''}${d})`}`,false);if(st)ch.children[1].append(tx('small',st,st==='veut rejouer'?'oui':''));l.append(ch)}c.append(l);if(G.rd>1)c.append(tx('p','Depuis le début : '+G.pl.map(p=>`${p.n} ${p.net>0?'+':''}${p.net}`).join(', '),'note'))}
-  if(solo&&G.tm){const old=+ls.get('record')||0,w=G.won[0];if(recG!==G.rd+':'+G.v){recG=G.rd+':'+G.v;recOld=old;if(w>old)ls.set('record',w)}c.append(tx('p',w>recOld?(recOld?`Nouveau record ! L’ancien était de ${recOld}.`:'C’est ton premier record. À toi de le battre !'):`Ton record : ${recOld}.`))}
+  if(solo&&G.tm){const old=+ls.get('record2')||0,w=G.won[0];if(recG!==G.rd+':'+G.v){recG=G.rd+':'+G.v;recOld=old;if(w>old)ls.set('record2',w)}c.append(tx('p',w>recOld?(recOld?`Nouveau record ! L’ancien était de ${recOld}.`:'C’est ton premier record. À toi de le battre !'):`Ton record : ${recOld}.`))}
   if(!net)c.append(btn(solo?'Recommencer':'Revanche',()=>{clkG='';const g=copy(GS);E.start(g);commit(g);setState(GS)},'go'));
   else if(G.pl.some(p=>p.id===me)){const re=G.re||[],l=E.stay(G),oth=l.filter(p=>p.id!==me),yes=oth.filter(p=>re.includes(p.id)),no=oth.filter(p=>!re.includes(p.id)),nn=a=>a.map(p=>p.n).join(', '),gone=G.pl.filter(p=>!l.includes(p));
    if(oth.length){if(!re.includes(me))c.append(btn('Rejouer ensemble',()=>{wantRe=GS.rd;act(g=>E.again(g,me))},'go'));else{c.append(tx('p',`Tu veux rejouer. On attend ${nn(no)}.`));if(yes.length)c.append(btn(`Rejouer sans ${nn(no)}`,()=>act(g=>no.forEach(p=>E.quit(g,p.id)))))}}
    else c.append(tx('p',`${nn(gone)} ${gone.length>1?'ont':'a'} quitté. Retour à l’accueil dans ${closeT||CLOSE} s.`))}
   c.append(btn('Quitter',leave))}
- if(s==='rules'){const q=RULES[ruleI];const w=document.createElement('div');w.className='draw';w.innerHTML=q.svg;c.append(tx('h2',q.t),w,tx('p',q.p),btn(ruleI<RULES.length-1?'Suivant':ruleThen?'À toi de jouer':'Compris',()=>{if(ruleI<RULES.length-1){ruleI++;show('rules')}else{see('regles');(ruleThen||(()=>show('home')))()}},'go'));if(ruleI)c.append(btn('Précédent',()=>{ruleI--;show('rules')}));if(ruleI<RULES.length-1)c.append(btn('Passer',()=>{see('regles');(ruleThen||(()=>show('home')))()}))}
+ if(s==='rules'){const q=RULES[ruleSet[ruleI]];const w=document.createElement('div');w.className='draw';w.innerHTML=q.svg;c.append(tx('h2',q.t),w,tx('p',q.p),btn(ruleI<ruleSet.length-1?'Suivant':ruleThen?'À toi de jouer':'Compris',()=>{if(ruleI<ruleSet.length-1){ruleI++;show('rules')}else{ruleThen()}},'go'));if(ruleI)c.append(btn('Précédent',()=>{ruleI--;show('rules')}));if(ruleI<ruleSet.length-1)c.append(btn('Passer',()=>{ruleThen()}))}
  if(foc)document.getElementById(foc)?.focus({preventScroll:true})}
 /* réseau : chacun garde et rediffuse le dernier état connu, donc un départ ne perd pas la partie */
-function announce(){if(!room)return;const o=net&&GS&&GS.ph==='lobby'&&hostId(GS)===me?{c:net.code,n:(myName||'Joueur').slice(0,12),k:GS.pl.length}:null,j=JSON.stringify(o);if(j!==announce.j){announce.j=j;room.presence({o}).catch(()=>{})}}
+function announce(){if(!room)return;const o=net&&GS&&GS.ph==='lobby'&&hostId(GS)===me?{c:net.code,n:(myName||'Joueur').slice(0,12),k:GS.pl.length,v:varOf(GS)}:null,j=JSON.stringify(o);if(j!==announce.j){announce.j=j;room.presence({o}).catch(()=>{})}}
 let leaving=null,byes=new Set();/* gardé tant que ce joueur ne revient pas */
 /* un joueur qui quitte l'annonce ; un seul de ceux qui restent met la partie à jour */
 setInterval(()=>{if(!net||!GS||shot||!byes.size)return;const l=E.stay(GS),g1=l.filter(p=>byes.has(p.id));if(g1.length&&l.find(p=>!byes.has(p.id)&&here.has(p.id))?.id===me)act(g=>g1.forEach(p=>E.quit(g,p.id)))},400);
 async function enter(code,create,saved){err='';myName=myName.trim().slice(0,12);if(!myName){err='Écris d’abord ton prénom.';return show('online')}
- show('joining');await leaving;let r;try{r=await room.join('billes4-'+code)}catch{err='Impossible d’entrer dans cette partie. Réessaie.';return show('online')}
+ show('joining');await leaving;let r;try{r=await room.join('billes5-'+code)}catch{err='Impossible d’entrer dans cette partie. Réessaie.';return show('online')}
  if(screen!=='joining'){r.leave();return}
  byes.clear();net=Object.assign(Object.create(r),{code});invite='';ss.set('seen',code);played=null;pending=null;GS=null;here=new Set([me]);const N=net;
  if(create)GS=fresh([{id:me,n:myName,net:0}],setup);else if(saved&&valid(saved))GS=saved;
@@ -453,7 +480,7 @@ const skip=()=>{if(!live())return;const g=copy(pending||GS);if(g.ph==='line'||g.
  if(away&&goneT>=8&&first){goneT=0;return skip()}
  const s=!isMine()&&turnT>45&&GS.pl.some(q=>q.id===me);if(s!==!$('pass').hidden){$('pass').hidden=!s;$('pass').textContent=`Passer le tour de ${p.n}`;$('pass').onclick=()=>{turnT=0;$('pass').hidden=true;skip()};ui()}},1000);
 (async()=>{let r=null;try{r=await window.reseau.use('room')}catch{}if(!r){roomState='no';if(screen==='online')show('online');return}
- room=r;roomState='ok';r.onPeers(({peers})=>{const m=new Map();for(const p of peers){const o=p.presence?.o;if(!p.sameTab&&o&&/^[a-z]{4}$/.test(o.c)&&typeof o.n==='string'&&o.k>0&&o.k<5)m.set(o.c,{c:o.c,n:o.n.slice(0,12),k:o.k|0})}const l=[...m.values()].slice(0,6),ch=JSON.stringify(l)!==JSON.stringify(lobbyOpen);lobbyOpen=l;if(ch&&screen==='online')show('online')},()=>{roomState='no';room=null;if(screen==='online')show('online')});
+ room=r;roomState='ok';r.onPeers(({peers})=>{const m=new Map();for(const p of peers){const o=p.presence?.o;if(!p.sameTab&&o&&/^[a-z]{4}$/.test(o.c)&&typeof o.n==='string'&&o.k>0&&o.k<5)m.set(o.c,{c:o.c,n:o.n.slice(0,12),k:o.k|0,v:[0,1,2].includes(o.v)?o.v:0})}const l=[...m.values()].slice(0,6),ch=JSON.stringify(l)!==JSON.stringify(lobbyOpen);lobbyOpen=l;if(ch&&screen==='online')show('online')},()=>{roomState='no';room=null;if(screen==='online')show('online')});
  const sv=ss.get('game');if(sv?.code!==readInvite()&&takeInvite());else if(sv&&/^[a-z]{4}$/.test(sv.code)&&myName&&screen==='home')enter(sv.code,false,sv.g);else if(screen==='online')show('online')})();
 $('g').onclick=e=>{const b=e.target.closest('button');if(!b||shot)return;const i=+b.dataset.i;cancel();mode=myMode=i;ui();$('g'+i).focus({preventScroll:true})};
 $('quit').onclick=leave;
@@ -479,7 +506,7 @@ function loop(n){const raw=(n-last)/1000||0,dt=Math.min(.05,raw);last=n;time+=dt
  const k=1-Math.exp(-dt*(shot?3.4:4.5));cp.lerp(a,k);cl.lerp(b,k);cam.position.copy(cp);cam.lookAt(cl);
  let fo=M.fov+(W/H<.7?6:W/H>1.4?-6:0);if(hold&&mode===2)fo-=10;fov+=(fo-fov)*k;cam.fov=fov;cam.updateProjectionMatrix();
  const q=hold&&mode===1&&hold.t>.12?lob(hold.t,hold.x-hold.x0,hold.y-hold.y0):null;if(q){const m={...mine};flick(q);const vy=mine.vy,tf=(vy+Math.sqrt(vy*vy+2*G*.8))/G*.75;dots.forEach((d,i)=>{const t=tf*(i+1)/12;d.visible=true;d.position.set(mine.x+mine.vx*t,mine.y+vy*t-G*t*t/2,mine.z+mine.vz*t);d.material.opacity=.95-i*.06});Object.assign(mine,m)}else dots.forEach(d=>d.visible=false);
- gauge();$('tip').style.opacity=document.querySelector('.say').style.opacity=hold||shot&&!shot.done?0:1;if(resT>0&&(resT-=dt)<=0)$('res').style.opacity=0;coach();tick(raw);drawHand(dt);ren.render(S,cam);requestAnimationFrame(loop)}
+ gauge();{const o=hold||shot&&!shot.done?0:1;$('tip').style.opacity=o;document.querySelector('.say').style.opacity=timed()?1:o}if(resT>0&&(resT-=dt)<=0)$('res').style.opacity=0;coach();tick(raw);drawHand(dt);ren.render(S,cam);requestAnimationFrame(loop)}
 applyScene(null);show('home');takeInvite();$('load').remove();requestAnimationFrame(loop);
 },30);
 }</script>
