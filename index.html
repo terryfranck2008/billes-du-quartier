@@ -624,6 +624,10 @@ const size=()=>{W=innerWidth;H=innerHeight;ren.setSize(W,H);cam.aspect=W/H};addE
 const dots=[...Array(12)].map(()=>{const o=add(new T.SphereGeometry(.05,8,6),new T.MeshBasicMaterial({color:'#fff',transparent:true,fog:false,toneMapped:false}),0,0,0,false);o.receiveShadow=false;return o});
 const ax=V(0,0,0),sync=(b,g,dt)=>{g.visible=!b.out;if(b.out)return;const w=shot&&!shot.done?Math.hypot(b.wx,b.wz):0;if(w>.05)g.rotateOnWorldAxis(ax.set(b.wx/w,0,b.wz/w),w*dt);g.position.set(b.x,b.y,b.z)};
 let shotC=0;const cc0=()=>{if(!shot||!shot.done)shotC=cc();return shotC};
+/* toutes les billes du cercle doivent tenir à l'écran : si l'une dépasse, on recule, on monte et on ouvre un peu l'angle */
+function cadre(a,b,fo){const l=[...objs,...others].filter(o=>!o.out&&Math.hypot(o.x,o.z)<4);if(line||shot||!l.length)return fo;const f=fwd(),ax=a.x-P.x,ay=a.y,az=a.z-P.z,n=new T.Vector3(),u=new T.Vector3(),d=new T.Vector3(),rt=new T.Vector3(-f[1],0,f[0]);
+ for(let k=1;k<=4;k+=.08){a.set(P.x+ax*k,ay*Math.pow(k,.85),P.z+az*k);const F=Math.min(fo+(k-1)*14,Math.max(fo,62)),t=Math.tan(F*Math.PI/360);n.subVectors(b,a).normalize();u.crossVectors(rt,n);
+  if(l.every(o=>{d.set(o.x,R,o.z).sub(a);const z=d.dot(n),y=d.dot(u);return z>.5&&Math.abs(d.dot(rt))+R*1.6<z*t*W/H*.96&&y<z*t*.7&&y>-z*t*.42}))return F}return Math.max(fo,62)}
 let last=0,acc=0,fov=50,slow=0,fr=0;
 function loop(n){const raw=(n-last)/1000||0,dt=Math.min(.05,raw);last=n;time+=dt;
  if(++fr>30&&fr<200&&raw>.03&&++slow===40)ren.setPixelRatio(1);
@@ -636,8 +640,8 @@ function loop(n){const raw=(n-last)/1000||0,dt=Math.min(.05,raw);last=n;time+=dt
  if(roll){const s=shot&&mine.y<R+.03?Math.hypot(mine.vx,mine.vz):0;roll.g.gain.value+=((sound?Math.min(.16,s*.014):0)-roll.g.gain.value)*.2;roll.f.frequency.value=260+s*45}
  const M=MODES[mode],f=fwd(),dc=line?P.z-LZ:Math.hypot(P.x,P.z),lk=Math.min(dc,mode===2?M.look:Math.max(M.look,dc*.8)),wt=watching(),bk=wt?5.2:line?3.6:M.back,a=V(P.x-f[0]*bk,line?5.6:wt?4.6:M.h,P.z-f[1]*bk),b=V(P.x+f[0]*lk,mode===2?0:.1,P.z+f[1]*lk);
  if(shot&&shot.t>.15&&!shot.done){a.lerp(V(mine.x-f[0]*4,3,mine.z-f[1]*4),.5);b.lerp(V(mine.x,.2,mine.z),.6)}else if(shot?.done){a.lerp(V(mine.x-f[0]*3,4.4,mine.z-f[1]*3),.5);b.lerp(V(mine.x,.2,mine.z),.35)}
- const k=1-Math.exp(-dt*(shot?3.4:4.5));cp.lerp(a,k);cl.lerp(b,k);cam.position.copy(cp);cam.lookAt(cl);
- let fo=M.fov+(W/H<.7?6:W/H>1.4?-6:0);if(hold&&mode===2)fo-=10;fov+=(fo-fov)*k;cam.fov=fov;cam.updateProjectionMatrix();
+ let fo=M.fov+(W/H<.7?6:W/H>1.4?-6:0);if(hold&&mode===2)fo-=10;fo=cadre(a,b,fo);const k=1-Math.exp(-dt*(shot?3.4:4.5));cp.lerp(a,k);cl.lerp(b,k);cam.position.copy(cp);cam.lookAt(cl);
+ fov+=(fo-fov)*k;cam.fov=fov;cam.updateProjectionMatrix();
  const q=hold&&mode===1&&hold.t>.12?lob(hold.t,hold.x-hold.x0,hold.y-hold.y0):null;if(q){const m={...mine};flick(q);const vy=mine.vy,tf=(vy+Math.sqrt(vy*vy+2*G*.8))/G*.75;dots.forEach((d,i)=>{const t=tf*(i+1)/12;d.visible=true;d.position.set(mine.x+mine.vx*t,mine.y+vy*t-G*t*t/2,mine.z+mine.vz*t);d.material.opacity=.95-i*.06});Object.assign(mine,m)}else dots.forEach(d=>d.visible=false);
  gauge();{const o=hold||shot&&!shot.done?0:1;$('tip').style.opacity=o;document.querySelector('.say').style.opacity=timed()?1:o}if(resT>0&&(resT-=dt)<=0)$('res').style.opacity=0;coach();tick(raw);botTick(dt);drawHand(dt);ren.render(S,cam);requestAnimationFrame(loop)}
 applyScene(null);show('home');takeInvite();setTimeout(()=>$('load').remove(),Math.max(0,1900-performance.now()));requestAnimationFrame(loop);
