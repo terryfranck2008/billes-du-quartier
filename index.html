@@ -133,7 +133,7 @@ const $=i=>document.getElementById(i),T=window.THREE,V=(x,y,z)=>new T.Vector3(x,
 const R=.17,G=20,CR=2.1,START=9.5,BACK=12,LS=12,LZ=-9,FAR=13,LIM=17;
 const MODES=[
  {n:'Rouler',d:'de loin',tip:'Balance le doigt vers l’avant et lâche en mouvement. La vitesse fait la force. Reste dans le vert : dans le rouge, la bille dévie et saute.',back:3.3,h:3,look:5.5,fov:50,base:[.5,.81]},
- {n:'Pichenette',d:'de près',tip:'Garde appuyé : le pouce se tend. Glisse pour viser, monte pour faire une cloche, relâche.',back:3.1,h:3.7,look:4.4,fov:46,base:[.46,.7]},
+ {n:'Pichenette',d:'de près',tip:'Garde appuyé : la main recule vers ton œil et prend de l’élan. Glisse pour viser, monte pour faire une cloche, relâche.',back:3.1,h:3.7,look:4.4,fov:46,base:[.46,.7]},
  {n:'Œil du chasseur',d:'tout près',tip:'Garde appuyé, place la cible juste au-dessus de ton index, attends que la main se calme, relâche.',back:2.1,h:6.3,look:9,fov:48,base:[.46,.72]}];
 const last3=[null,null,null];let force=0;
 const fail=t=>{$('load').textContent=t};
@@ -352,7 +352,7 @@ const DESSINS=[['r1',-4.843,7.055,11.584,26.450,[0.863,0.494,0.255]],
  const o=new T.Mesh(g,m);o.renderOrder=i<2?5:20;o.frustumCulled=false;o.visible=false;rig.add(o);return o});
 /* la bille tenue : devant la paume quand on roule, derrière les doigts sinon */
 HM.forEach(m=>{rig.add(m);m.children.forEach((q,i)=>{q.renderOrder=10+i;q.material.transparent=true})});
-const FIL=[[0,1],[2,3],[4,5,6]];
+const FIL=[[0,1],[2,3,6],[4,5,6]];let pres=1;/* taille de la main : elle grandit quand elle recule vers l'œil */
 function geste(k,vu){DESSINS.forEach(o=>o.visible=false);if(!vu)return;const f=FIL[mode],i=Math.min(f.length-1,Math.floor(k)),u=i===f.length-1?0:k-i,pose=(o,a)=>{o.material.uniforms.a.value=a;o.visible=a>.01};
  /* le dessin suivant couvre le précédent avant que celui-ci s'efface : la main ne devient jamais transparente */
  if(u>0){pose(DESSINS[f[i]],1-clamp(u*2-1,0,1));pose(DESSINS[f[i+1]],clamp(u*2,0,1))}else pose(DESSINS[f[i]],1)}
@@ -394,18 +394,19 @@ st.onpointerup=e=>{if(e.pointerId!==pid)return;pid=null;end()};st.onpointercance
 const keys={};st.onkeydown=e=>{if(e.key.startsWith('Arrow')||e.key===' '){e.preventDefault();keys[e.key]=1;if(e.key===' '&&!e.repeat)begin(W/2,H/2,true)}};
 st.onkeyup=e=>{delete keys[e.key];if(e.key===' ')end()};st.onblur=()=>{for(const k in keys)delete keys[k];if(hold?.key)cancel()};
 const watching=()=>remote()&&!!GS&&(shot?!shot.mine||!!shot.bot:live()&&!isMine());
-function drawHand(dt){if(!(rig.visible=!watching()&&(!!shot||!!live())))return;const[bx,by]=base();let x=bx,y=by+Math.sin(time*1.7)*2,rz=0,k=0,f=0;
+function drawHand(dt){if(!(rig.visible=!watching()&&(!!shot||!!live())))return;const[bx,by]=base();let x=bx,y=by+Math.sin(time*1.7)*2,rz=0,k=0,f=0,zo=1;if(!shot)pres=1;
  if(hold){const h=hold;
   if(mode===0){x+=h.x-h.x0;y=clamp(y+h.y-h.y0,H*.54,H*1.05);rz=clamp((h.x-h.x0)/W,-.4,.4)*-.35}
-  if(mode===1){const q=lob(h.t,h.x-h.x0,h.y-h.y0);x=bx+q.a*60;y=by+q.k*mr()*.9-q.e*mr()*1.2;rz=-q.a*.7+q.k*.05;const s=Math.max(0,h.t-CALM.lob);x+=Math.sin(h.t*30)*Math.min(4,s);y+=Math.cos(h.t*26)*Math.min(3,s)}
+  if(mode===1){const q=lob(h.t,h.x-h.x0,h.y-h.y0);x=bx+q.a*60;pres=1+.5*q.k;y=by-q.k*H*.035-q.e*mr()*1.2;rz=-q.a*.7+q.k*.1;const s=Math.max(0,h.t-CALM.lob);x+=Math.sin(h.t*30)*Math.min(4,s);y+=Math.cos(h.t*26)*Math.min(3,s)}
   if(mode===2){x+=h.x-h.x0;y+=h.y-h.y0;const A=7*Math.max(0,1-h.t)+2.2*sway()+Math.min(14,Math.max(0,h.t-CALM.eye)*2);x+=Math.sin(h.t*2.9)*A+Math.sin(h.t*7.3)*A*.35;y+=Math.cos(h.t*3.7)*A*.8}
   hx=x;hy=y}
  else if(shot){open+=dt;x=hx;y=hy;k=clamp((open-(mode===0?.1:.2))/.36,0,1);
   if(mode===0){f=clamp(open/.09,0,1);const s=clamp(open/.2,0,1);y-=Math.sin(s*1.57)*H*.03;rz=.1*s;x-=k*k*W*.1}
-  else if(mode===1){f=clamp(open/.05,0,1);rz=-.07*Math.sin(clamp(open/.16,0,1)*3.14)}
+  else if(mode===1){/* le bras se détend vers l'avant : la main s'éloigne, le pouce et l'index s'ouvrent */const s=clamp(open/.15,0,1),e=1-(1-s)*(1-s);f=clamp(open/.05,0,1)+clamp((open-.05)/.07,0,1);zo=mix(pres,.74,e);y-=e*H*.07;rz=-.12*e}
   else f=clamp(open/.05,0,1)+clamp((open-.05)/.08,0,1);
   y+=k*k*H*.95}else{hx=x;hy=y}
- const Z=1.5,tn=Math.tan(cam.fov*Math.PI/360),u=2*Z*tn/H;rig.position.set((x-W/2)*u,-(y-H/2)*u,-Z);rig.scale.setScalar(mr()*u);rig.rotation.set(0,0,rz);
+ if(!shot)zo=pres;y=Math.max(y,H-18.2*mr()*zo);
+ const Z=1.5,tn=Math.tan(cam.fov*Math.PI/360),u=2*Z*tn/H;rig.position.set((x-W/2)*u,-(y-H/2)*u,-Z);rig.scale.setScalar(mr()*u*zo);rig.rotation.set(0,0,rz);
  geste(f,k<1);HM.forEach((m,i)=>m.visible=!shot&&i===cc())}
 const gz=$('gz');function gauge(){let v=0;if(hold){if(mode===0){const b=hold.key?{vy:-(400+clamp(hold.t,0,1.5)*(line?1300:2400))}:swipe(hold.tr,performance.now());v=b&&b.vy<0?(rollSpeed(-b.vy)-2)/elan():0}else v=mode===1?lob(hold.t,0,0).k:clamp(hold.t,0,1)-clamp((hold.t-CALM.eye)/6,0,.8)}else if(shot)v=mode<2&&!shot.bot?force:0;
  gz.style.opacity=hold||shot&&!shot.bot&&!shot.done&&!shot.imp&&mode<2?1:0;gz.className=mode===2?'c':mode===1||line?'l':'';gz.children[0].textContent=mode===2?'Main calme':'Force';gz.children[1].style.setProperty('--e',1-clamp(v,0,1));const l=last3[mode];gz.children[2].hidden=l===null;if(l!==null)gz.children[2].style.bottom=clamp(l,0,1)*100+'%'}
