@@ -2,7 +2,7 @@
    Deux relais en parallèle : si l'un tombe, l'autre suffit. À remplacer plus tard par un serveur à nous. */
 (() => {
   const RELAIS = window.BILLES_RELAIS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
-  const BASE = 'billes-du-quartier/v8/', BATTEMENT = 3000, ABSENT = 15000, MAX = 8000;
+  const BASE = 'billes-du-quartier/v9/', BATTEMENT = 3000, ABSENT = 15000, MAX = 8000;
   const moi = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   const salles = new Map();
   let seq = Date.now(), clients = [];
