@@ -377,8 +377,8 @@ let voix=0,souffle=null;const note=(f,k,d,t=ac.currentTime,type='sine')=>{const 
 function verre(v){if(!ac||!sound||voix>5)return;voix++;setTimeout(()=>voix--,45);const t=ac.currentTime,k=Math.min(.3,.04+v/38),h=.94+Math.random()*.12,l=.7+Math.min(1,v/9);for(const[f,a,d]of[[3180,1,.13],[4970,.6,.1],[7630,.32,.07],[10900,.14,.04]])note(f*h,k*a,d*l,t);note(1180*h,k*.7,.018,t,'triangle');
  if(!souffle){souffle=ac.createBuffer(1,ac.sampleRate*.012|0,ac.sampleRate);const d=souffle.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3}const n=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();n.buffer=souffle;q.type='highpass';q.frequency.value=2400;g.gain.value=k*1.1;n.connect(q).connect(g).connect(ac.destination);n.start(t)}
 /* le premier vrai choc du tir : ralenti court, caméra proche */
-const doux=matchMedia('(prefers-reduced-motion:reduce)').matches;let lent=0;
-fx.clack=(v,a,b)=>{if(quiet||v<.5)return;buzz(Math.min(35,8+v*2)|0);verre(v);if(!a||v<1.5)return;const x=(a.x+b.x)/2,y=(a.y+b.y)/2,z=(a.z+b.z)/2;eclat(x,y,z,v);if(shot&&!shot.done&&!shot.imp&&a===mine&&b.p===undefined&&!line){shot.imp={x,z};shot.choc=v;if(v>2.5&&!doux)lent=timed()?.3:.75}};
+const doux=matchMedia('(prefers-reduced-motion:reduce)').matches;let lent=0;/* durée du gros plan après un choc, à vitesse réelle */
+fx.clack=(v,a,b)=>{if(quiet||v<.5)return;buzz(Math.min(35,8+v*2)|0);verre(v);if(!a||v<1.5)return;const x=(a.x+b.x)/2,y=(a.y+b.y)/2,z=(a.z+b.z)/2;eclat(x,y,z,v);if(shot&&!shot.done&&!shot.imp&&a===mine&&b.p===undefined&&!line){shot.imp={x,z};shot.choc=v;if(v>2.5&&!doux)lent=.4}};
 fx.thud=v=>{if(quiet||!ac||!sound||v<1)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(170,t);o.frequency.exponentialRampToValueAtTime(60,t+.09);g.gain.setValueAtTime(Math.min(.5,v/14),t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)};
 fx.puff=(b,v)=>{if(!quiet)puff(b,v)};
 /* gestes */
@@ -684,7 +684,7 @@ function fluide(raw){if(raw>.2||!live()||allege>1||document.hidden)return;lentN+
 function loop(n){const raw=(n-last)/1000||0,dt=Math.min(.05,raw);last=n;time+=dt;fluide(raw);
  if(++fr>30&&fr<200&&raw>.03&&++slow===40)ren.setPixelRatio(1);
  if(hold){hold.t+=Math.min(raw,.25);if(hold.key){hold.x+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*110;hold.y+=((keys.ArrowDown||0)-(keys.ArrowUp||0))*dt*110}}
- const sd=lent>0?dt*(lent>.18?.13:.13+(.18-lent)*4.8):dt;lent=Math.max(0,lent-dt);
+ const sd=dt;lent=Math.max(0,lent-dt);
  if(shot){shot.t+=sd;acc+=sd;let any=true;while(acc>1/240&&!shot.done){any=step(1/240);acc-=1/240}suivi();if(shot.done)acc=0;
   if(!shot.done&&(!any||shot.t>9)){shot.done=true;for(const b of[mine,...objs,...others])b.vx=b.vy=b.vz=b.wx=b.wz=0;finish()}
   if(shot.done){rest+=dt;if(!shot.told)tell();if(rest>(shot.told?(timed()?1.1:1.7):10))ready()}}
