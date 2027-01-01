@@ -29,4 +29,6 @@ Le mode en ligne passe par deux relais MQTT publics de test (EMQX et HiveMQ) : b
 On dessine une piste avec le doigt, on va jusqu'aux fanions avec le moins de tirs possible, puis on envoie la piste à un ami.
 La piste entière tient dans le lien (`#piste-<piste>-<tirs>-<prénom>`) : pas de serveur, pas besoin d'être connectés en même temps.
 Le score du lien peut donc être modifié à la main : c'est un défi entre amis, pas un classement.
+On y joue seulement en roulant la bille. Cinq obstacles (caillou, trou, bâton, boue, pont) et cinq temps (soleil, pluie, neige, sable, vent), qui changent vraiment la physique : voir `TEMPS` et `OBS`.
+Dans le lien : `-w`, le numéro du temps, puis quatre lettres par obstacle.
 Le code de la piste est dans `moteur/moteur.js` (`adoucir`, `coder`, `decoder`, `borde`), ses essais dans `moteur/tests/circuit.test.js`.
