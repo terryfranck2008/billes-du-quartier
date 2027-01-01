@@ -1,0 +1,14 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{creerMoteur}from'../moteur.js';import{hasardDe}from'../arbitre.js';
+const M=creerMoteur(hasardDe(1)),faire=q=>{const c=M.adoucir(q),k=M.coder(c);return{c,k,t:M.decoder(k)}};
+const esse=()=>faire([...Array(60)].map((_,i)=>[Math.sin(i/59*6.28)*4,8-i/59*16]));
+const droit=()=>faire([[0,8],[0,-8]]);
+const tir=(t,s,a,v)=>{M.poserPiste(t,s);M.rouler(a,v);const n=M.rouleJusquauBout();return{...M.mine,n}};
+test('un trait devient une piste, et le code du lien la redonne à l’identique',()=>{const{k,t}=esse();assert.ok(t);assert.ok(k.length<=120);const u=M.decoder(k);assert.deepEqual(u.p,t.p);assert.ok(/^[0-9a-zA-Z]+$/.test(k))});
+test('codes abîmés ou inventés refusés sans erreur',()=>{for(const k of['','abc','zzzzzzzzzzzz','000000000000',null,5,'a'.repeat(300),'<script>alert','aaaaaaaaaaaaa'])assert.equal(M.decoder(k),null);const{k}=esse();let ok=0;for(let i=0;i<300;i++){const a=[...k];a[i%a.length]='0aZ9'[i%4];if(M.decoder(a.join('')))ok++}assert.ok(ok<300)});
+test('trop courte, qui se croise : refusées avec la raison',()=>{assert.equal(M.defaut(M.pisteDe([[0,0],[0,2],[0,4]])),'courte');const h=[...Array(80)].map((_,i)=>{const a=i/79*6.28;return[Math.sin(a*2)*5,Math.sin(a)*7]});assert.equal(M.defaut(M.pisteDe(M.adoucir(h))),'croise')});
+test('un virage trop serré est adouci',()=>{const t=faire([[-4,7],[4,0],[-4,-7]]).t;assert.ok(t);let m=9;for(let i=3;i<t.p.length-3;i++){const[a,b,c]=[t.p[i-3],t.p[i],t.p[i+3]],u=Math.hypot(b[0]-a[0],b[1]-a[1]),v=Math.hypot(c[0]-b[0],c[1]-b[1]),w=Math.hypot(c[0]-a[0],c[1]-a[1]),s=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2;if(s>1e-6)m=Math.min(m,u*v*w/4/s)}assert.ok(m>M.LARG+.25,'rayon '+m.toFixed(2))});
+test('doucement contre le bord : la bille reste ; très fort : elle sort',()=>{const{t}=droit();const a=tir(t,0,.3,700);assert.ok(!a.dehors&&a.s>1);const b=tir(t,0,.65,2600);assert.ok(b.dehors)});
+test('tout droit et fort : arrivée',()=>{const{t}=droit();assert.ok(tir(t,0,0,2400).arrive)});
+test('la bille ne saute jamais d’un virage à l’autre',()=>{const{t}=esse();for(let i=0;i<300;i++){const s=i%20/20*t.L,a=tir(t,s,(i%15-7)*.09,400+i*9);if(!a.dehors&&!a.arrive){const q=M.aDist(t,a.s);assert.ok(Math.hypot(q[0]-a.x,q[1]-a.z)<=M.LARG+.05)}}});
+test('règles : le tir compte toujours, une sortie ramène au même endroit, l’arrivée termine',()=>{const g={cir:{c:'x',s:3,L:20},pos:[[1,2,0]],sh:0,ph:'ring',shot:{k:'a'}};M.E.circuit(g,{dehors:true,s:9,x:9,z:9});assert.equal(g.sh,1);assert.deepEqual(g.pos,[[1,2,0]]);assert.equal(g.cir.s,3);M.E.circuit(g,{s:8,x:3,z:4});assert.equal(g.sh,2);assert.equal(g.cir.s,8);assert.deepEqual(g.pos,[[3,4,0]]);M.E.circuit(g,{arrive:true,s:20,x:0,z:0});assert.equal(g.ph,'end')});

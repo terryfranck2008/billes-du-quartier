@@ -23,3 +23,10 @@ Un changement de physique ou de règle demande d'augmenter `VERSION` dans `moteu
 ## Limites actuelles
 
 Le mode en ligne passe par deux relais MQTT publics de test (EMQX et HiveMQ) : bien pour un prototype, à remplacer par un vrai serveur avant une sortie publique. Les prénoms et les coups y circulent sans protection, et le téléphone du tireur annonce encore lui-même le résultat.
+
+## Le circuit
+
+On dessine une piste avec le doigt, on va jusqu'aux fanions avec le moins de tirs possible, puis on envoie la piste à un ami.
+La piste entière tient dans le lien (`#piste-<piste>-<tirs>-<prénom>`) : pas de serveur, pas besoin d'être connectés en même temps.
+Le score du lien peut donc être modifié à la main : c'est un défi entre amis, pas un classement.
+Le code de la piste est dans `moteur/moteur.js` (`adoucir`, `coder`, `decoder`, `borde`), ses essais dans `moteur/tests/circuit.test.js`.

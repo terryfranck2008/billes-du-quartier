@@ -25,19 +25,45 @@ function step(dt,all=[mine,...objs,...others]){let any=false;const S=sol;
   if(b.y>R+.002||b.vy>0){b.vy-=G*dt;any=true}
   else{let ux=b.vx+b.wz*R,uz=b.vz-b.wx*R;const u=Math.hypot(ux,uz),lim=S.mu*G*dt;
    if(u>1e-4){const j=Math.min(lim,u/3.5),dx=-j*ux/u,dz=-j*uz/u;b.vx+=dx;b.vz+=dz;b.wx-=2.5*dz/R;b.wz+=2.5*dx/R;if(u>.15)any=true}
-   const s=Math.hypot(b.vx,b.vz);if(s>0){const far=Math.hypot(b.x,b.z)>FAR,n=Math.max(0,s-(far?S.bord:S.roule)*dt),k=n/s;b.vx*=k;b.vz*=k;b.wx*=k;b.wz*=k;
+   const s=Math.hypot(b.vx,b.vz);if(s>0){const far=Math.hypot(b.x,b.z)>FAR||b.dehors,n=Math.max(0,s-(far?S.bord:S.roule)*dt),k=n/s;b.vx*=k;b.vz*=k;b.wx*=k;b.wz*=k;
     if(n){any=true;const gx=S.pente*Math.cos(b.x*.9+ph[0])*Math.sin(b.z*.7+ph[1]),gz=S.pente*Math.sin(b.x*.8+ph[2])*Math.cos(b.z*1.1+ph[3]),w=(Math.sin(b.x*3.1+b.z*1.7+ph[0])+Math.sin(b.z*4.3-b.x+ph[1]))*S.grain/n,a=G*.714*dt;const ax=a*gx-b.vz*w*dt,az=a*gz+b.vx*w*dt;b.vx+=ax;b.vz+=az;b.wz-=ax/R;b.wx+=az/R}}}
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
   if(b.y<R){b.y=R;if(b.vy<-1.6){const vn=-b.vy;fx.thud(vn);fx.puff(b,vn);b.vy=vn*S.rebond;const ux=b.vx+b.wz*R,uz=b.vz-b.wx*R,u=Math.hypot(ux,uz);if(u>1e-4){const j=Math.min(S.mu*(1+S.rebond)*vn,u/3.5),dx=-j*ux/u,dz=-j*uz/u;b.vx+=dx;b.vz+=dz;b.wx-=2.5*dz/R;b.wz+=2.5*dx/R}}else b.vy=0}
   if(b.y<R+.25&&(b.vx||b.vz))for(const q of stones){const x=b.x-q[0],z=b.z-q[1],m=R+q[2];if(x>m||x<-m||z>m||z<-m)continue;const l=Math.hypot(x,b.y,z);if(l>=m||!l)continue;const nx=x/l,ny=b.y/l,nz=z/l,o=m-l,v=b.vx*nx+b.vy*ny+b.vz*nz;b.x+=nx*o;b.y+=ny*o;b.z+=nz*o;if(v<0){const J=-1.35*v;b.vx+=J*nx;b.vy+=J*ny;b.vz+=J*nz;if(v<-1)fx.thud(-v*.7)}any=true}
+  if(piste&&b===mine)borde(b);
   const r=Math.hypot(b.x,b.z);if(r>LIM){b.x*=LIM/r;b.z*=LIM/r;b.vx*=-.3;b.vz*=-.3;b.wx=b.wz=0}}
  for(let i=0;i<all.length;i++){const a=all[i];if(a.out)continue;for(let j=i+1;j<all.length;j++){const b=all[j];if(b.out)continue;let x=b.x-a.x;if(x>2*R||x<-2*R)continue;let y=b.y-a.y,z=b.z-a.z,l=Math.hypot(x,y,z);if(l>=2*R||!l)continue;x/=l;y/=l;z/=l;const o=(2*R-l)/2;a.x-=x*o;a.y-=y*o;a.z-=z*o;b.x+=x*o;b.y+=y*o;b.z+=z*o;
   const r=(a.vx-b.vx)*x+(a.vy-b.vy)*y+(a.vz-b.vz)*z;if(r<=0)continue;const J=r*(a===mine?mine.push:.93);a.vx-=J*x;a.vy-=J*y;a.vz-=J*z;b.vx+=J*x;b.vy+=J*y;b.vz+=J*z;if(b.vy<0&&b.y<R*1.5)b.vy=0;fx.clack(r,a,b);if(a===mine&&b.p===undefined)mine.hit=true;any=true}}
  return any}
+/* ---------- le circuit : une piste creusée dans le sable, avec un bourrelet de chaque côté ----------
+   piste : {p points tous les PAS, l distance depuis le départ, L longueur, s où en est le joueur}
+   LARG : demi-largeur · SAUTE : au-delà de cette vitesse vers le bord, la bille passe par-dessus et sort */
+const LARG=.75,SAUTE=4.2,PAS=.2;let piste=null;
+function pisteDe(c){const q=[];for(let i=0;i<c.length-1;i++){const a=c[Math.max(0,i-1)],b=c[i],d=c[i+1],e=c[Math.min(c.length-1,i+2)];for(let k=0;k<16;k++){const t=k/16,u=t*t,v=u*t;q.push([0,1].map(j=>.5*(2*b[j]+(d[j]-a[j])*t+(2*a[j]-5*b[j]+4*d[j]-e[j])*u+(3*b[j]-a[j]-3*d[j]+e[j])*v)))}}q.push(c[c.length-1]);return regulier(q,PAS)}
+/* mêmes points, à distance régulière */
+function regulier(q,pas){let L=0;const l=q.map((a,i)=>L+=i?Math.hypot(a[0]-q[i-1][0],a[1]-q[i-1][1]):0),n=Math.max(1,Math.round(L/pas)),p=[];let j=0;for(let i=0;i<=n;i++){const s=L*i/n;while(j<q.length-2&&l[j+1]<s)j++;const t=clamp((s-l[j])/((l[j+1]-l[j])||1),0,1);p.push([mix(q[j][0],q[j+1][0],t),mix(q[j][1],q[j+1][1],t)])}return{p,l:p.map((_,i)=>L*i/n),L,s:0}}
+/* point et direction à la distance s ; après l'arrivée, tout droit */
+function aDist(t,s){const n=t.p.length-1,u=clamp(s/t.L*n,0,n-1e-6),i=u|0,a=t.p[i],b=t.p[i+1],k=u-i,d=Math.hypot(b[0]-a[0],b[1]-a[1])||1,dx=(b[0]-a[0])/d,dz=(b[1]-a[1])/d,e=Math.max(0,s-t.L);return[mix(a[0],b[0],k)+dx*e,mix(a[1],b[1],k)+dz*e,dx,dz]}
+/* le point de la piste le plus proche, cherché seulement autour de s : on ne saute pas d'un virage à l'autre */
+function proche(t,x,z,s){const n=t.p.length-1,c=clamp(Math.round(s/t.L*n),0,n),w=8;let m=1e9,r=null;for(let i=Math.max(0,c-w);i<Math.min(n,c+w);i++){const a=t.p[i],b=t.p[i+1],dx=b[0]-a[0],dz=b[1]-a[1],k=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1),X=x-a[0]-dx*k,Z=z-a[1]-dz*k,d=Math.hypot(X,Z);if(d<m){m=d;r=[d,t.L*(i+k)/n,X,Z]}}return r}
+function borde(b){if(b.dehors)return;if(b.arrive){/* du sable mou après l'arrivée : la bille s'arrête vite, près des fanions */b.vx*=.984;b.vz*=.984;b.wx*=.984;b.wz*=.984;return}const[d,s,X,Z]=proche(piste,b.x,b.z,b.s);b.s=s;if(s>=piste.L-.02){b.arrive=true;return}
+ if(d<=LARG-R)return;if(b.y>R+.2){if(d>LARG+.3)b.dehors=true;return}
+ const nx=X/d,nz=Z/d,v=b.vx*nx+b.vz*nz;if(v>SAUTE){b.dehors=true;b.vy=Math.max(b.vy,1.8);fx.thud(v);fx.puff(b,v);return}
+ b.x-=nx*(d-LARG+R);b.z-=nz*(d-LARG+R);if(v>0){b.vx=(b.vx-1.4*v*nx)*.97;b.vz=(b.vz-1.4*v*nz)*.97;b.wx=b.vz/R;b.wz=-b.vx/R;if(v>.8)fx.thud(v*.8)}}
+/* un trait de doigt devient une piste jouable : on adoucit les virages trop serrés, puis on garde peu de points */
+function adoucir(q){let p=regulier(q,.35).p;const passe=f=>{const o=p.map(a=>[...a]);for(let i=1;i<p.length-1;i++)if(f(i))for(const j of[0,1])p[i][j]=mix(o[i][j],(o[i-1][j]+o[i+1][j])/2,.6)};for(let k=0;k<8;k++)passe(()=>true);
+ for(let k=0;k<500;k++){let n=0;passe(i=>{const a=p[i-1],b=p[i],c=p[i+1],u=Math.hypot(b[0]-a[0],b[1]-a[1]),v=Math.hypot(c[0]-b[0],c[1]-b[1]),x=((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))/(u*v||1),y=((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))/(u*v||1);if(Math.abs(Math.atan2(x,y))/((u+v)/2||1)<.72)return false;n++;return true});if(!n)break}
+ const t=regulier(p,.35),n=clamp(Math.round(t.L/1.3),3,39);return regulier(p,t.L/n).p.map(([x,z])=>[r3(x),r3(z)])}
+/* '' si la piste est jouable, sinon ce qui ne va pas */
+function defaut(t){if(t.L<9)return'courte';if(t.L>75)return'longue';const P=t.p,n=P.length,e=Math.ceil(3.4/PAS);for(const q of P)if(Math.hypot(q[0],q[1])>12)return'loin';for(let i=0;i<n;i++)for(let j=i+e;j<n;j++)if(Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1])<2*LARG+.45)return'croise';return''}
+/* une piste tient en quelques lettres, pour voyager dans un lien : 3 par point */
+const ABC='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const coder=c=>c.map(([x,z])=>{let v=clamp(Math.round((x+12.2)/.05),0,487)*488+clamp(Math.round((z+12.2)/.05),0,487),o='';for(let k=0;k<3;k++){o=ABC[v%62]+o;v=v/62|0}return o}).join('');
+function decoder(k){if(typeof k!=='string'||!/^[0-9a-zA-Z]{12,123}$/.test(k)||k.length%3)return null;const c=[];for(let i=0;i<k.length;i+=3){let v=0;for(let j=0;j<3;j++)v=v*62+ABC.indexOf(k[i+j]);if(v>=488*488)return null;c.push([r3((v/488|0)*.05-12.2),r3(v%488*.05-12.2)])}const t=pisteDe(c);if(defaut(t))return null;t.c=k;return t}
 const inRing=b=>Math.hypot(b.x,b.z)<=CR+R;
-const fwd=()=>{if(line)return[0,-1];const d=Math.hypot(P.x,P.z)||1;return[-P.x/d,-P.z/d]};
+const fwd=()=>{if(piste){const q=aDist(piste,piste.s+2.4),x=q[0]-P.x,z=q[1]-P.z,d=Math.hypot(x,z)||1;return[x/d,z/d]}if(line)return[0,-1];const d=Math.hypot(P.x,P.z)||1;return[-P.x/d,-P.z/d]};
 /* un tir = nombres simples : angle par rapport à l'avant, vitesse, élévation */
-function fire(a,s,e,h,o={}){const[fxx,fz]=fwd(),c=Math.cos(a),n=Math.sin(a),dx=fxx*c-fz*n,dz=fz*c+fxx*n,k=Math.cos(e)*s;Object.assign(mine,{x:P.x+(o.x||0)*-fz,z:P.z+(o.x||0)*fxx,y:h,vx:dx*k,vz:dz*k,vy:Math.sin(e)*s,push:o.push||.93,hit:false,out:false});spin(o.spin||0,(o.c||0)*4*s)}
+function fire(a,s,e,h,o={}){const[fxx,fz]=fwd(),c=Math.cos(a),n=Math.sin(a),dx=fxx*c-fz*n,dz=fz*c+fxx*n,k=Math.cos(e)*s;Object.assign(mine,{x:P.x+(o.x||0)*-fz,z:P.z+(o.x||0)*fxx,y:h,vx:dx*k,vz:dz*k,vy:Math.sin(e)*s,push:o.push||.93,hit:false,out:false,s:piste?piste.s:0,dehors:false,arrive:false});spin(o.spin||0,(o.c||0)*4*s)}
 /* spin : 1 = roule déjà, 0 = glisse, négatif = effet rétro ; side : effet latéral */
 function spin(f,side){const s=Math.hypot(mine.vx,mine.vz)||1;mine.wx=(f*mine.vz+side*mine.vx/s)/R;mine.wz=(-f*mine.vx+side*mine.vz/s)/R}
 const elan=()=>line?18:16,rollSpeed=v=>2+elan()*(1-Math.exp(-v/(line?1700:2400)));/* vers la ligne, on lance de plus loin : le même geste porte plus */
@@ -84,6 +110,8 @@ const E={
  fin(g){/* chrono : le meilleur ramasseur prend toutes les mises, partagées en cas d'égalité */const n=g.pl.length,b=Math.max(...g.won),w=g.won.filter(x=>x===b).length;g.ph='end';g.shot=null;
   g.gn=g.won.map(x=>n<2?0:r3((x===b?g.stake*n/w:0)-g.stake));g.pl.forEach((q,i)=>q.net=r3((q.net||0)+g.gn[i]))},
  timeUp(g){if(g.ph!=='ring')return;g.ev=null;if(g.rem<=0)E.fin(g);else if(g.pl.length<2){g.pos[0]=[0,BACK,1];g.sh++}else E.pass(g)},
+ /* circuit : q = {s, dehors, arrive, x, z}. Sortie : on retire du même endroit, mais le tir compte */
+ circuit(g,q){const ev={k:g.shot?.k,p:0,ph:'ring',cir:1};g.shot=null;g.ev=ev;g.sh++;if(q.dehors)ev.sortie=1;else if(q.arrive){ev.fin=1;g.cir.s=g.cir.L;g.ph='end'}else{g.cir.s=r3(q.s);g.pos=[[r3(q.x),r3(q.z),0]]}return ev},
  endLine(g){/* les plus proches d'abord, puis ceux qui ont dépassé, le dernier à dépasser en dernier */
   const ok=g.lag.filter(l=>l[2]>=LZ).sort((a,b)=>a[2]-b[2]),no=g.lag.filter(l=>l[2]<LZ);g.ord=[...ok,...no].map(l=>l[0]);E.ring(g)},
  apply(g,q){/* q : {x,z,hit,o} fin du tir */const p=E.cur(g),ev={k:g.shot?.k,p,ph:g.ph};g.shot=null;g.ev=ev;g.sh++;
@@ -119,6 +147,8 @@ function*think(F){const d=Math.hypot(P.x,P.z);
   const p=m===0?{a,v:990+hasard()*3300}:m===1?{t:.2+hasard()*2,dx:clamp(a,-.7,.7)*300,dy:25-hasard()*70}:(q=>({x:t.x-vx/L*q,z:t.z-vz/L*q}))(hasard()*.25);
   const r=imagine(m,p),v=r[0]+Math.min(1.2,r[1])*F.pousse-.6*r[3]+hasard()*.2;if(v>s){s=v;b=p}yield}
  return{m,p:tremble(m,b,F.main,d)}}
+/* met un joueur sur une piste : t vient de decoder(code) */
+function poserPiste(t,s=0){piste=t;if(t){t.s=s;const q=aDist(t,s);P={x:q[0],z:q[1]};line=false;objs=[];others=[];stones=[];ph=[0,0,0,0];groundK='piste'}}
 /*FIN*/
 const bille=(x,z,out,p)=>({x,y:R,z,vx:0,vy:0,vz:0,wx:0,wz:0,push:1,out:!!out,p});
 /* prépare le terrain d'après l'état de la partie : d'où tire le joueur, et où sont les billes */
@@ -127,4 +157,4 @@ function installer(g){ground(g.sd);line=g.ph==='line';const q=line?[0,LS]:g.pos[
 function rouleJusquauBout(max=240*25){let n=0;while(n<max&&step(1/240))n++;return n}
 /* ce que le jeu envoie aux règles quand tout est arrêté */
 const bilan=()=>({x:mine.x,z:mine.z,hit:mine.hit,m:others.map(b=>[b.p,b.x,b.z]),o:objs.map(b=>[b.x,b.z])});
-return{VERSION,E,R,CR,START,BACK,LS,LZ,FAR,LIM,mine,niv,think,launch,rouler,step,ground,copy,r3,maxStake,installer,rouleJusquauBout,bilan,reglerPlace(l,p){line=l;P=p},get objs(){return objs},get others(){return others}}}
+return{VERSION,LARG,coder,decoder,pisteDe,adoucir,defaut,aDist,poserPiste,E,R,CR,START,BACK,LS,LZ,FAR,LIM,mine,niv,think,launch,rouler,step,ground,copy,r3,maxStake,installer,rouleJusquauBout,bilan,reglerPlace(l,p){line=l;P=p},get objs(){return objs},get others(){return others}}}
